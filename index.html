@@ -2654,7 +2654,7 @@ const settingsBase=R.settings;R.settings=function(){settingsBase();
  const lab=$('[data-img=logo]').closest('label');$('main').insertAdjacentHTML('afterbegin',`<div id="logocard" class="${card} flex flex-wrap gap-gutter-md items-center"><img id="lp" alt="" style="width:80px;height:80px;object-fit:contain;border:1px dashed #888">${''}<div><b>School logo</b><br><small>Name, address and logo save automatically.</small></div></div>`);
  $('#logocard').append(lab);if(db.set.logo)$('#lp').src=db.set.logo;else $('#lp').style.visibility='hidden'};
 M.tuition=['month|Month','cls|Class','roll|Roll','name|Name','fee|Fee','paid|Paid','note|Note'];ACCESS.Teacher.push('tuition');ACCESS.Accountant.push('tuition');
-M.accounts=[];M.myclass=[];M.school=[];ACCESS.Teacher.splice(0,ACCESS.Teacher.length,'myclass','tuition','notices');
+M.accounts=[];M.profile=[];M.staff=[];M.myclass=[];M.school=[];ACCESS.Teacher.splice(0,ACCESS.Teacher.length,'myclass','tuition','notices');Object.values(ACCESS).forEach(a=>a.push('profile'));
 function find(){$$('tr.row').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
 function route(){let h=here()||'login';if(h!=='login'){const u=me(),was=h;if(!u)h='login';else if(!can(u,h))h=can(u,'dashboard')?'dashboard':(ACCESS[u.role]||['notices'])[0];if(h!==was)try{history.replaceState(null,'',url(h))}catch(e){}}const t=document.getElementById('p-'+h);
  if(!t&&!M[h])return false;P=t?h:'module';const s=document.getElementById('p-'+P);document.body.className=s.dataset.body;$('#app').innerHTML=s.innerHTML;return true}
@@ -2903,6 +2903,7 @@ function accounts(){if(!me()?.top)return;pick.am??=today().slice(0,7);pick.ap||=
  $$('[data-rm]').forEach(b=>b.onclick=()=>{if(!del(b))return;db.d.ledger=list('ledger').filter(x=>x.id!==b.dataset.rm);pick.ed='';save();render()});
  const out=()=>['accounts-'+(key||'all'),'আয়-ব্যয় হিসাব ('+when+') — '+verdict,head,[...rows,['','মোট আয়','',inc,''],['','মোট ব্যয়','',exp,''],['',net<0?'ক্ষতি':'লাভ','',Math.abs(net),'']]];
  $('#axl').onclick=()=>xls(...out());$('#apdf').onclick=()=>tpdf(...out())}
+window.xls=xls;window.tpdf=tpdf;
 const baseCrud=crud;crud=function(){const k=mod();if(k==='school')return school();if(k==='accounts')return accounts();if(k==='myclass'){myclass();return downloads()}baseCrud()};
 const baseAccess=access;access=function(){baseAccess();const u=me();if(P==='login'||!u)return;const nav=$('#app-sidebar nav');
  for(const [key,label] of [['accounts','আয়-ব্যয় ও লাভ-ক্ষতি'],['myclass','আমার ক্লাস'],['school','স্কুলের তথ্য']])if(nav&&!$('#l-'+key)&&can(u,key))nav.insertAdjacentHTML('afterbegin',`<a id="l-${key}" href="#${key}" class="rounded px-gutter-sm py-gutter-xs text-label-md bg-primary-soft">${label}</a>`);
@@ -2910,47 +2911,85 @@ const baseAccess=access;access=function(){baseAccess();const u=me();if(P==='logi
  if(P==='dashboard'&&u.top)$('main').insertAdjacentHTML('afterbegin',`<div class="flex gap-gutter-sm"><a class="${btn}" href="#school">স্কুলের তথ্য যোগ / এডিট</a><a class="${btn}" href="#myclass">ক্লাস ও শিক্ষক</a></div>`)};
 })();
 </script><script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script><script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script><script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script><script src="firebase-config.js"></script><script>(function(){
+const F=[['name','নাম'],['designation','পদবি'],['subject','বিষয়'],['phone','মোবাইল'],['address','ঠিকানা'],['father','পিতার নাম'],['mother','মাতার নাম'],['dob','জন্ম তারিখ','date'],['blood','রক্তের গ্রুপ'],['nid','এনআইডি নম্বর'],['qualification','শিক্ষাগত যোগ্যতা'],['joined','যোগদানের তারিখ','date'],['emergency','জরুরি যোগাযোগ']];
+NAV['শিক্ষক তালিকা']='staff';
+const pic=(v,n,s)=>v?`<img src="${esc(v)}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover">`:`<span style="width:${s}px;height:${s}px;border-radius:50%;background:#0037b0;color:#fff;display:inline-flex;align-items:center;justify-content:center">${esc([...(n||'?')][0])}</span>`;
+function profile(){const u=me(),boss=u.top,isAdmin=sid==='admin';
+ const other=boss&&pick.who&&list('users').find(x=>x.id===pick.who),rec=other||(isAdmin?(window.cloud?.admin||{}):list('users').find(x=>x.id===sid)||{});
+ const fields=isAdmin&&!other?F.filter(f=>['name','phone','address'].includes(f[0])):F;let photo=rec.photo||'';
+ $('main').innerHTML=`<form id="pf" class="${card} flex flex-col gap-gutter-sm"><div id="pv">${pic(photo,rec.name||u.name,96)}</div><b>${esc(other?rec.role:u.role)}</b><span>${esc(rec.email||window.cloud?.auth.currentUser?.email||'')}</span><label>ছবি<br><input type="file" id="ph" accept="image/*"></label>${fields.map(([n,l,t])=>`<label>${l}<br><input class="${inp}" style="width:100%" name="${n}" type="${t||'text'}" value="${esc(rec[n])}"></label>`).join('')}<button class="${btn}">প্রোফাইল সংরক্ষণ</button></form>`+
+ (!other&&window.cloud?.auth.currentUser?.updatePassword?`<form id="np" class="${card} flex flex-wrap gap-gutter-sm"><input class="${inp}" type="password" minlength="6" required placeholder="নতুন পাসওয়ার্ড"><button class="${btn2}">পাসওয়ার্ড বদলান</button></form>`:'');
+ $('#ph').onchange=e=>e.target.files[0]&&shrink(e.target.files[0],'image/jpeg',d=>{photo=d;$('#pv').innerHTML=pic(d,'',96)});
+ $('#pf').onsubmit=e=>{const v=Object.fromEntries(new FormData(e.target));v.photo=photo;
+  if(isAdmin&&!other)window.cloud?.saveAdmin(v);else{const r=list('users').find(x=>x.id===(other?pick.who:sid));if(!r)return toast('তথ্য পাওয়া যায়নি।');Object.assign(r,v,{name:v.name||r.name});save()}render()};
+ if($('#np'))$('#np').onsubmit=e=>{window.cloud.auth.currentUser.updatePassword(e.target.querySelector('input').value).then(()=>{e.target.reset();toast('পাসওয়ার্ড বদলানো হয়েছে।')}).catch(()=>toast('সাইন আউট করে আবার লগইন করুন, তারপর বদলান।'))}}
+function staff(){if(!me().top)return;const rs=list('users').filter(x=>x.status==='Approved');
+ const head=['নাম','ভূমিকা','ইমেইল',...F.slice(1).map(f=>f[1])],rows=rs.map(r=>[r.name||'',r.role||'',r.email||'',...F.slice(1).map(([n])=>r[n]||'')]);
+ $('main').innerHTML=`<div class="flex flex-wrap gap-gutter-sm"><button class="${btn}" id="sx">Excel ডাউনলোড</button><button class="${btn}" id="sp">PDF ডাউনলোড</button></div>`+table(['ছবি','নাম','ভূমিকা','মোবাইল',''],rs.map(r=>tr([pic(r.photo,r.name,40),esc(r.name),esc(r.role),esc(r.phone),`<button class="${btn2}" data-who="${esc(r.id)}">এডিট</button>`])));
+ $$('[data-who]').forEach(b=>b.onclick=()=>{pick.who=b.dataset.who;location.hash='profile'});
+ $('#sx').onclick=()=>window.xls('teachers','শিক্ষক ও কর্মচারী তালিকা',head,rows);
+ $('#sp').onclick=()=>window.tpdf('teachers','শিক্ষক ও কর্মচারী তালিকা',['নাম','ভূমিকা','পদবি','বিষয়','মোবাইল','ঠিকানা'],rs.map(r=>[r.name||'',r.role||'',r.designation||'',r.subject||'',r.phone||'',r.address||'']))}
+const baseCrud=crud;crud=function(){const k=mod();if(k==='profile')return profile();if(k==='staff')return staff();baseCrud()};
+document.addEventListener('click',e=>{if(e.target.closest('a[data-me]'))pick.who=''},true);
+const baseAccess=access;access=function(){baseAccess();const u=me();if(P==='login'||!u)return;
+ const head=$('#app header.sticky');if(head){head.querySelectorAll('.rounded-full.w-8').forEach(a=>a.parentElement.remove());
+  if(!head.querySelector('[data-me]')){const r=sid==='admin'?window.cloud?.admin:list('users').find(x=>x.id===sid);head.insertAdjacentHTML('beforeend',`<a data-me href="#profile" class="flex items-center gap-gutter-sm text-label-md">${pic(r?.photo,r?.name||u.name,36)}<span>${esc(r?.name||u.name)}<br><small>${esc(u.role)}</small></span></a>`)}}
+ const nav=$('#app-sidebar nav');if(nav&&!$('#l-staff')&&u.top)nav.insertAdjacentHTML('afterbegin',`<a id="l-staff" href="#staff" class="rounded px-gutter-sm py-gutter-xs text-label-md bg-primary-soft">শিক্ষক তালিকা</a>`);
+ const k=mod();if(P!=='dashboard'&&(k==='profile'||k==='staff'))$('h1').textContent=k==='staff'?'শিক্ষক তালিকা':'প্রোফাইল';
+ const c=window.cloud;if(sid==='admin'&&c){const l=Object.entries(c.schools);$('main').insertAdjacentHTML('afterbegin',`<div class="noprint ${card} flex flex-wrap gap-gutter-sm items-end" style="border:2px solid #0037b0"><label>স্কুল নির্বাচন<br><select id="ssel" class="${inp}">${opt(l.map(([i,v])=>[i,v.name]),c.school)}</select></label><label>স্কুলের নাম<br><input id="snm" class="${inp}"></label><button class="${btn}" id="sadd">নতুন স্কুল যোগ</button><button class="${btn2}" id="sren">নাম বদলান</button></div>`);
+  $('#ssel').onchange=e=>c.open(e.target.value);const val=()=>$('#snm').value.trim();
+  $('#sadd').onclick=()=>val()?c.create(val()).catch(x=>toast(x.message)):toast('স্কুলের নাম লিখুন।');$('#sren').onclick=()=>val()&&c.school?c.rename(val()).catch(x=>toast(x.message)):toast('নতুন নাম লিখুন।')}};
+})();
+</script><script>(function(){
 const cfg=window.FIREBASE_CONFIG;
 const flag=document.createElement('div');flag.className='noprint';flag.style.cssText='position:fixed;right:10px;bottom:10px;z-index:95;padding:6px 12px;border-radius:8px;color:#fff;font-size:13px';document.body.append(flag);
 const state=(t,good)=>{flag.textContent=t;flag.style.background=good?'#006d30':'#ba1a1a'};
 if(!cfg||!cfg.databaseURL||!window.firebase)return state('অনলাইন সেইভ চালু হয়নি (Firebase সেট করা নেই)',false);
-firebase.initializeApp(cfg);const auth=firebase.auth(),root=firebase.database().ref();
-let last={},got={},loaded=false,joining=false,dirty=false;
+firebase.initializeApp(cfg);const auth=firebase.auth(),root=firebase.database().ref(),get=async p=>(await root.child(p).once('value')).val();
+let school='',schools={},adminP={},last={},got={},loaded=false,joining=false,dirty=false;
+const C=window.cloud={get school(){return school},get schools(){return schools},get admin(){return adminP},auth,
+ saveAdmin(v){adminP=v;root.child('adminProfile').set(v).then(()=>state('✓ অনলাইনে সেইভ হয়েছে',true))},
+ async open(id){push();stop();school=id;try{localStorage.setItem('erpSchool',id)}catch(e){}db={set:{},d:{},att:{}};listen();render()},
+ async create(name){const id='s'+Date.now().toString(36),first=!Object.keys(schools).length;
+  if(first){const d=await get('data'),u=await get('users');if(d)await root.child(`schools/${id}/data`).set(d);if(u){await root.child(`schools/${id}/users`).set(u);for(const uid in u)await root.child('userSchool/'+uid).set(id)}}
+  await root.child(`schools/${id}/data/set/name`).set(name);await root.child('schoolList/'+id).set({name});schools[id]={name};await C.open(id)},
+ async rename(name){await root.child('schoolList/'+school).set({name});schools[school]={name};db.set.name=name;push();render()}};
 function flat(){const o={data:{},users:{}};
  for(const [k,v] of Object.entries(db.set))o.data['set/'+k]=v;
  for(const [k,a] of Object.entries(db.d))for(const r of a)if(k==='users'){const {pass,...u}=r;o.users[r.id]=u}else o.data['d/'+k+'/'+r.id]=r;
  for(const [d,a] of Object.entries(db.att))for(const [id,v] of Object.entries(a))o.data['att/'+d+'/'+id]=v;
  for(const b in o)for(const k in o[b])o[b][k]=JSON.stringify(o[b][k]);return o}
-function push(){if(!loaded)return;const now=flat();
+function push(){if(!loaded||!school)return;const now=flat();
  for(const b of ['data','users']){const ch={},old=last[b]||{};
   for(const k in now[b])if(now[b][k]!==old[k])ch[k]=JSON.parse(now[b][k]);
   for(const k in old)if(!(k in now[b]))ch[k]=null;
-  if(Object.keys(ch).length){state('সেইভ হচ্ছে…',true);root.child(b).update(ch).then(()=>state('✓ অনলাইনে সেইভ হয়েছে',true)).catch(e=>state('সেইভ হয়নি: '+e.code,false))}}
+  if(Object.keys(ch).length){state('সেইভ হচ্ছে…',true);root.child(`schools/${school}/${b}`).update(ch).then(()=>state('✓ অনলাইনে সেইভ হয়েছে',true)).catch(e=>state('সেইভ হয়নি: '+e.code,false))}}
  last=now}
 function apply(){const x=got.data||{},d={};for(const [k,v] of Object.entries(x.d||{}))d[k]=Object.values(v);d.users=Object.values(got.users||{});
- const before=JSON.stringify(flat());db={set:x.set||{},d,att:x.att||{},adminHash:db.adminHash};last=flat();
+ const before=JSON.stringify(flat());db={set:x.set||{},d,att:x.att||{}};last=flat();
  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
  if(before!==JSON.stringify(last))render()}
-function listen(){['data','users'].forEach(b=>root.child(b).on('value',s=>{got[b]=s.val()||{};
- if(!loaded){if(got.data===undefined||got.users===undefined)return;
-  const mine=flat();
-  if(!Object.keys(got.data).length&&Object.keys(mine.data).length){last={data:{},users:mine.users};loaded=true;push()}
-  else{try{localStorage.setItem('before-cloud',JSON.stringify(db))}catch(e){}loaded=true;apply();render()}
-  state('✓ অনলাইনে যুক্ত',true)}else dirty=true},e=>state('তথ্য আনা যায়নি: '+e.code,false)))}
-function stop(){loaded=false;got={};last={};root.child('data').off();root.child('users').off()}
-auth.onAuthStateChanged(async u=>{stop();if(!u||joining)return;
- if(u.email===ADMIN){setSid('admin')}else{const p=(await root.child('users/'+u.uid).once('value')).val();
-  if(!p||p.status!=='Approved'){toast('আপনার অ্যাকাউন্ট এখনো অনুমোদন হয়নি।');await auth.signOut();return}
-  db.d.users=[p];setSid(u.uid)}
- listen();if((location.hash||'#login')==='#login')location.hash=can(me(),'dashboard')?'dashboard':(ACCESS[me().role]||['notices'])[0];else render()});
-const fail=e=>toast({'auth/email-already-in-use':'এই ইমেইল আগে থেকেই আছে।','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর দিন।','auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।'}[e.code]||e.code);
+function listen(){const id=school;['data','users'].forEach(b=>root.child(`schools/${id}/${b}`).on('value',s=>{if(id!==school)return;got[b]=s.val()||{};
+ if(!loaded){if(!got.data||!got.users)return;loaded=true;apply();render();state('✓ অনলাইনে যুক্ত',true)}else dirty=true},e=>state('তথ্য আনা যায়নি: '+e.code,false)))}
+function stop(){if(school){root.child(`schools/${school}/data`).off();root.child(`schools/${school}/users`).off()}loaded=false;got={};last={};dirty=false}
+const home=()=>{if((location.hash||'#login')==='#login')location.hash=can(me(),'dashboard')?'dashboard':(ACCESS[me().role]||['notices'])[0];else render()};
+auth.onAuthStateChanged(async u=>{stop();school='';if(!u||joining)return;
+ db={set:{},d:{},att:{}};schools=await get('schoolList')||{};
+ if(u.email===ADMIN){setSid('admin');adminP=await get('adminProfile')||{};let id='';try{id=localStorage.getItem('erpSchool')}catch(e){}
+  school=schools[id]?id:Object.keys(schools)[0]||'';if(school)listen();home();return}
+ const id=await get('userSchool/'+u.uid),p=id&&await get(`schools/${id}/users/${u.uid}`);
+ if(!p||p.status!=='Approved'){toast('আপনার অ্যাকাউন্ট এখনো অনুমোদন হয়নি।');await auth.signOut();return}
+ school=id;db.d.users=[p];setSid(u.uid);listen();home()});
+const fail=e=>toast({'auth/email-already-in-use':'এই ইমেইল আগে থেকেই আছে।','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর দিন।','auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।'}[e.code]||e.code||e.message);
 const baseLogin=R.login;R.login=function(){baseLogin();
  $('form').onsubmit=e=>{e.preventDefault();auth.signInWithEmailAndPassword($('#login-identifier').value.trim(),$('#login-password').value).catch(fail)};
- $('#reg').onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));joining=true;
-  try{const c=await auth.createUserWithEmailAndPassword(v.email.trim(),v.pw);await root.child('users/'+c.user.uid).set({id:c.user.uid,name:v.name,email:c.user.email,role:v.role,status:'Pending'});f.reset();toast('অনুরোধ পাঠানো হয়েছে। অনুমোদনের অপেক্ষা করুন।')}catch(x){fail(x)}
+ $('#reg').insertAdjacentHTML('afterbegin',`<label>স্কুল<select id="sch" name="school" class="${inp}" required></select></label>`);
+ get('schoolList').then(l=>{const s=$('#sch');if(s)s.innerHTML=opt(Object.entries(l||{}).map(([k,v])=>[k,v.name]))});
+ $('#reg').onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));if(!v.school)return toast('আগে অ্যাডমিন স্কুল তৈরি করবেন।');joining=true;
+  try{const c=await auth.createUserWithEmailAndPassword(v.email.trim(),v.pw),uid=c.user.uid;await root.child(`schools/${v.school}/users/${uid}`).set({id:uid,name:v.name,email:c.user.email,role:v.role,status:'Pending'});await root.child('userSchool/'+uid).set(v.school);f.reset();toast('অনুরোধ পাঠানো হয়েছে। অনুমোদনের অপেক্ষা করুন।')}catch(x){fail(x)}
   await auth.signOut();joining=false}};
 const baseAccess=access;access=function(){baseAccess();$('#pw')?.remove()};
-setInterval(()=>{if(!sid&&auth.currentUser&&!joining&&loaded){push();stop();db={set:db.set,d:{},att:{}};try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}auth.signOut();return}
+setInterval(()=>{if(!sid&&auth.currentUser&&!joining){push();stop();school='';db={set:{},d:{},att:{}};try{localStorage.removeItem(KEY)}catch(e){}auth.signOut();return}
  push();if(dirty&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){dirty=false;apply()}},1500);
 setSid('');render();
 })();
